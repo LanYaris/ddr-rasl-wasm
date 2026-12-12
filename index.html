@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAS Launcher - 恒星演化模拟器</title>
+<style>
+  :root { 
+    --bg: #f4f7f6; --panel: #ffffff; --text: #2c3e50; --text-light: #7f8c8d;
+    --border: #e0e6ed; --primary: #3498db; --primary-hover: #2980b9;
+    --danger: #e74c3c; --success: #2ecc71; --radius: 8px; --shadow: 0 4px 12px rgba(0,0,0,0.05);
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; line-height: 1.6; }
+  
+  /* 顶部导航栏 */
+  .nav { max-width: 1300px; margin: 0 auto 24px; display: flex; justify-content: space-between; align-items: center; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+  .nav h1 { margin: 0; font-size: 20px; font-weight: 600; color: var(--primary); letter-spacing: 0.5px; }
+  .nav a { text-decoration: none; background: var(--panel); border: 1px solid var(--border); padding: 6px 16px; border-radius: 20px; font-size: 13px; color: var(--text-light); transition: all 0.2s; box-shadow: var(--shadow); cursor: pointer; }
+  .nav a:hover { color: var(--primary); border-color: var(--primary); }
+
+  /* 主体布局 */
+  .sim-container { max-width: 1300px; margin: 0 auto; display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; box-sizing: border-box; width: 100%; }
+  
+  /* 强制所有列在手机上占满整行，且不撑开 */
+  .left-col, .right-col { box-sizing: border-box; min-width: 0; }
+  .left-col { flex: 0 0 350px; background: var(--panel); padding: 24px; border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--border); transition: max-height 0.3s ease; }
+  .right-col { flex: 1 1 0%; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+
+  /* 移动端专属排版修复 */
+  @media (max-width: 900px) { 
+    .sim-container { flex-direction: column; align-items: stretch; gap: 16px; } 
+    .left-col, .right-col { width: 100% !important; flex: none; } 
+    .mobile-toggle { display: block; width: 100%; box-sizing: border-box; }
+    .left-col.collapsed { display: none; } 
+    
+    /* 图表和表格容器在手机端去除多余留白，且限制溢出 */
+    .chart-box { padding: 10px; height: 350px; width: 100%; box-sizing: border-box; }
+    .table-box { width: 100%; box-sizing: border-box; overflow-x: auto; }
+    table { width: 100%; min-width: 600px; /* 确保表格内容太多时可以横向滑动，不破坏整体布局 */ }
+  }
+
+  /* 移动端折叠按钮 */
+  .mobile-toggle { display: none; padding: 12px; background: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius); font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 20px; cursor: pointer; text-align: left; }
+
+  /* 表单与输入框 */
+  h2 { margin-top: 0; font-size: 18px; font-weight: 600; color: var(--text); border-bottom: 2px solid #f0f4f8; padding-bottom: 12px; margin-bottom: 20px; }
+  h3 { font-size: 14px; font-weight: 600; color: var(--text-light); margin: 24px 0 12px 0; text-transform: uppercase; letter-spacing: 1px; }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 13px; color: var(--text-light); margin-bottom: 6px; font-weight: 500; }
+  .field input, .field select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; box-sizing: border-box; font-family: inherit; font-size: 14px; }
+  .field input:focus, .field select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(52,152,219,0.1); }
+  .row { display: flex; gap: 12px; }
+  .row .field { flex: 1; margin-bottom: 0; }
+  .checkbox-field { display: flex; align-items: center; gap: 8px; margin: 20px 0; cursor: pointer; font-size: 14px; }
+  .checkbox-field input { width: 16px; height: 16px; cursor: pointer; }
+
+  /* 按钮 */
+  .run-btn { background: var(--primary); color: white; border: none; padding: 12px 16px; cursor: pointer; border-radius: 6px; font-size: 15px; font-weight: 600; width: 100%; transition: background 0.2s; }
+  .run-btn:hover:not(:disabled) { background: var(--primary-hover); }
+  .run-btn:disabled { background: #bdc3c7; cursor: not-allowed; }
+  .run-btn.secondary { background: #34495e; margin-top: 12px; font-size: 14px; }
+  .run-btn.secondary:hover:not(:disabled) { background: #2c3e50; }
+  .status-text { font-size: 13px; margin-top: 12px; text-align: center; min-height: 20px; font-weight: 500; }
+
+  /* 图表容器 */
+  .chart-box { background: var(--panel); border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--border); height: 450px; display: flex; flex-direction: column; padding: 16px; }
+  .chart-title { font-size: 14px; font-weight: 600; color: var(--text-light); margin-bottom: 12px; }
+  canvas { flex: 1; width: 100%; height: 100%; }
+
+  /* 表格容器（完美修复 sticky） */
+  .table-box { background: var(--panel); border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--border); height: 350px; overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 10px 16px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { background: #f8fafc; position: sticky; top: 0; z-index: 10; font-weight: 600; color: var(--text-light); }
+  tr:hover td { background: #fcfcfc; }
+
+  /* 导出面板 */
+  .export-panel { margin-top: 24px; border-top: 1px dashed var(--border); padding-top: 20px; }
+  .radio-group { display: flex; gap: 16px; margin-bottom: 12px; font-size: 13px; }
+  .radio-group label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .sub-options { margin-left: 24px; font-size: 13px; color: var(--text-light); margin-bottom: 12px; display: none; }
+  .sub-options.active { display: block; }
+  .sub-options input[type="number"] { width: 80px; padding: 6px; margin-left: 8px; border: 1px solid var(--border); border-radius: 4px; }
+
+  /* 加载遮罩层 */
+  #loadingOverlay { position: fixed; inset: 0; background: rgba(255,255,255,0.95); z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: opacity 0.6s ease; backdrop-filter: blur(4px); }
+  .loader-logo { font-size: 28px; font-weight: 700; color: var(--primary); margin-bottom: 24px; letter-spacing: 1px; }
+  .loader-bar-bg { width: 280px; height: 6px; background: #e0e6ed; border-radius: 3px; overflow: hidden; margin-bottom: 20px; }
+  .loader-bar { width: 0%; height: 100%; background: var(--primary); transition: width 0.4s ease; }
+  .loader-text { font-size: 14px; color: var(--text-light); font-weight: 500; }
+
+  /* 下载页面样式 */
+  .download-list { display: flex; flex-direction: column; gap: 16px; margin-top: 30px; }
+  .download-item { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+  .download-item h3 { margin: 0 0 4px 0; font-size: 16px; color: var(--primary); text-transform: none; letter-spacing: 0; }
+  .download-item p { margin: 0; font-size: 13px; color: var(--text-light); }
+  .download-btn { background: var(--primary); color: white; text-decoration: none; padding: 8px 20px; border-radius: 6px; font-weight: 600; font-size: 14px; transition: 0.2s; }
+  .download-btn:hover { background: var(--primary-hover); }
+</style>
+</head>
+<body>
+
+<!-- 加载遮罩层 -->
+<div id="loadingOverlay">
+  <div class="loader-logo">RAS Launcher</div>
+  <div class="loader-bar-bg"><div id="loadingBar" class="loader-bar"></div></div>
+  <div id="loadingText" class="loader-text">正在初始化编译器...</div>
+</div>
+
+<!-- 顶部导航 -->
+<!-- 顶部导航 -->
+<div class="nav">
+  <h1>RAS Launcher <span style="font-size: 14px; font-weight: 400; color: #95a5a6; margin-left: 8px;">恒星演化模拟器</span></h1>
+  <a href="download.html" style="text-decoration: none; background: var(--panel); border: 1px solid var(--border); padding: 6px 16px; border-radius: 20px; font-size: 13px; color: var(--text-light); transition: all 0.2s; box-shadow: var(--shadow);">下载页面</a>
+</div>
+
+<!-- ================= 模拟器主页 ================= -->
+<section id="page-sim">
+  <div class="sim-container">
+    
+    <!-- 移动端折叠按钮 -->
+    <button class="mobile-toggle" onclick="toggleMobilePanel()">
+      ⚙️ 展开 / 收起 设置面板
+    </button>
+
+    <!-- 左侧控制栏 -->
+    <div class="left-col" id="leftPanel">
+      <h2>高级参数设置</h2>
+      <h3>恒星参数</h3>
+      <div class="field"><label>质量 (M☉) - 0.1 至 120</label><input type="number" id="inMassAdv" value="1.00" step="0.1" min="0.1" max="120"></div>
+      <div class="field"><label>金属丰度 Z - 0.0001 至 0.03</label><input type="number" id="inZAdv" value="0.02" step="0.001" min="0.0001" max="0.03"></div>
+      <div class="field"><label>最大演化时间 (Myr)</label><input type="number" id="inTphysfAdv" value="15000"></div>
+      
+      <h3>高级控制</h3>
+      <div class="row">
+        <div class="field"><label>pts1 (MS)</label><input type="number" id="inPts1" value="0.05" step="0.01"></div>
+        <div class="field"><label>pts2 (GB)</label><input type="number" id="inPts2" value="0.01" step="0.01"></div>
+        <div class="field"><label>pts3 (HG)</label><input type="number" id="inPts3" value="0.02" step="0.01"></div>
+      </div>
+      <div class="field" style="margin-top: 16px;"><label>Reimers 质量损失系数 (neta)</label><input type="number" id="inNeta" value="0.5" step="0.1"></div>
+      
+      <label class="checkbox-field">
+        <input type="checkbox" id="useHurley2100">
+        <span>启用 Hurley 2100 精细演化阶段</span>
+      </label>
+      
+      <button class="run-btn" id="btnRunAdv" disabled onclick="runSimulation()">开始模拟</button>
+      <div id="statusAdv" class="status-text">引擎加载中，请稍候…</div>
+
+      <!-- 视频导出面板 -->
+      <div class="export-panel">
+        <h3>导出演化视频</h3>
+        <div class="field">
+          <label>分辨率</label>
+          <select id="resAdv">
+            <option value="1280x720">720p (1280x720)</option>
+            <option value="1920x1080">1080p (1920x1080)</option>
+            <option value="800x450">480p (800x450)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>视频码率</label>
+          <select id="bitrateAdv">
+            <option value="2000000">高 (2 Mbps)</option>
+            <option value="1000000" selected>中 (1 Mbps) - 推荐</option>
+            <option value="500000">低 (500 Kbps) - 极速</option>
+          </select>
+        </div>
+        <div class="radio-group">
+          <label><input type="radio" name="exportModeAdv" value="realtime" checked onchange="toggleExportOptions('Adv')"> 真实时间</label>
+          <label><input type="radio" name="exportModeAdv" value="frames" onchange="toggleExportOptions('Adv')"> 按帧数</label>
+        </div>
+        <div id="optionsRealtimeAdv" class="sub-options active">
+          <label><input type="checkbox" id="skipMSAdv"> 跳过主序</label>
+          <div style="margin-top: 8px;">视频时长 <input type="number" id="durationAdv" value="15" min="5" max="60"> s</div>
+        </div>
+        <div id="optionsFramesAdv" class="sub-options">
+          帧数 <input type="number" id="framesAdv" value="500" min="50" max="2000" step="50">
+        </div>
+        <button class="run-btn secondary" id="btnExportAdv" disabled onclick="exportVideo('adv')">生成视频并下载</button>
+        <div id="statusExportAdv" class="status-text"></div>
+      </div>
+    </div>
+
+    <!-- 右侧图表区域 -->
+    <div class="right-col">
+      <div class="chart-box">
+        <div class="chart-title">赫罗图 (HR Diagram)</div>
+        <canvas id="canvasAdv"></canvas>
+      </div>
+      
+      <div class="table-box">
+        <table>
+          <thead>
+            <tr>
+              <th>Tev(Myr)</th><th>Type</th><th>Mt (M☉)</th><th>Mc (M☉)</th><th>L (L☉)</th><th>R (R☉)</th><th>T (K)</th>
+            </tr>
+          </thead>
+          <tbody id="bodyAdv">
+            <tr><td colspan="7" style="text-align: center; color: #999;">尚无数据，点击开始模拟</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 下载页面 ================= -->
+<section id="page-download" style="display: none;">
+  <div class="sim-container" style="display: block; max-width: 800px;">
+    <h2>📥 资源下载中心</h2>
+    <p style="color: var(--text-light); margin-bottom: 24px;">在这里获取 RAS Launcher 的本地客户端以及 Hurley 演化引擎的源码和离线数据包。</p>
+    
+    <div class="download-list">
+      <!-- 客户端下载卡片 -->
+      <div class="download-item">
+        <div>
+          <h3>RAS Launcher 客户端</h3>
+          <p>Windows 本地独立运行版本，无需联网即可使用所有计算功能。</p>
+        </div>
+        <!-- 在这里替换为你实际的客户端下载链接 -->
+        <a href="#" class="download-btn" onclick="alert('请在这里配置你的下载链接！'); return false;">下载客户端 (.exe)</a>
+      </div>
+
+      <!-- 引擎下载卡片 -->
+      <div class="download-item">
+        <div>
+          <h3>Hurley 2100 精细演化引擎</h3>
+          <p>包含 2100 版本的 Fortran 源码、编译产物及配套数据文件。</p>
+        </div>
+        <!-- 在这里替换为你实际的引擎下载链接 -->
+        <a href="#" class="download-btn" onclick="alert('请在这里配置你的下载链接！'); return false;">下载引擎包 (.zip)</a>
+      </div>
+
+      <!-- 补充数据卡片 -->
+      <div class="download-item">
+        <div>
+          <h3>离线数据包</h3>
+          <p>包含所有恒星演化模型的预设轨迹与物理参数表。</p>
+        </div>
+        <a href="#" class="download-btn" onclick="alert('请在这里配置你的下载链接！'); return false;">下载数据 (.zip)</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/build/mp4-muxer.js"></script>
+<script>
+  console.log("🔥 页面脚本开始执行");
+  
+  let compiler = null;
+  let compiled = null;
+  let compiledFull = null;
+  let isReady = false;
+  let lastData = { adv: [] };
+
+  // ==========================================
+  // 1. 页面路由与移动端折叠
+  // ==========================================
+  window.switchPage = function(pageId) {
+    document.querySelectorAll('section[id^="page-"]').forEach(el => el.style.display = 'none');
+    const target = document.getElementById('page-' + pageId);
+    if (target) target.style.display = 'block';
+    window.scrollTo(0, 0); // 切换页面回到顶部
+  };
+
+  window.toggleMobilePanel = function() {
+    const panel = document.getElementById('leftPanel');
+    panel.classList.toggle('collapsed');
+  };
+
+  window.toggleExportOptions = function(key) {
+    const mode = document.querySelector(`input[name="exportMode${key}"]:checked`).value;
+    document.getElementById(`optionsRealtime${key}`).classList.toggle('active', mode === 'realtime');
+    document.getElementById(`optionsFrames${key}`).classList.toggle('active', mode === 'frames');
+  };
+
+  // ==========================================
+  // 2. WASM 引擎加载
+  // ==========================================
+  function updateLoading(text, percent) {
+    document.getElementById('loadingText').textContent = text;
+    document.getElementById('loadingBar').style.width = percent + '%';
+  }
+
+  function hideLoading() {
+    const overlay = document.getElementById('loadingOverlay');
+    overlay.style.opacity = '0';
+    setTimeout(() => overlay.style.display = 'none', 600);
+  }
+
+  function loadCompilerEngine() {
+    updateLoading("正在下载底层引擎...", 20);
+    
+    import('./fortran-wasm-bundle.js')
+      .then(async (module) => {
+        updateLoading("正在初始化编译器...", 40);
+        
+        try {
+          const createCompilerFn = module.createCompiler;
+          if (typeof createCompilerFn !== 'function') throw new Error("找不到 createCompiler 函数！");
+
+          compiler = await createCompilerFn({ 
+            baseUrl: new URL('./fortran/', location.href).href, 
+            clangBaseUrl: new URL('./clang/', location.href).href 
+          });
+          
+          updateLoading("正在编译 Hurley 2000 引擎...", 60);
+          const srcRes = await fetch('./H2000.f');
+          const src = await srcRes.text();
+          compiled = await compiler.compile(src, { fileName: "H2000.f" });
+
+          updateLoading("正在编译 Hurley 2100 引擎...", 85);
+          try {
+            const srcFullRes = await fetch('./H2100.f');
+            const srcFull = await srcFullRes.text();
+            compiledFull = await compiler.compile(srcFull, { fileName: "H2100.f" });
+          } catch (e) {
+            console.warn("2100 编译失败", e);
+          }
+          
+          updateLoading("引擎就绪！", 100);
+          isReady = true;
+          document.getElementById('btnRunAdv').disabled = false;
+          document.getElementById('statusAdv').textContent = "就绪，点击开始模拟。";
+          
+          setTimeout(hideLoading, 500);
+
+        } catch (e) {
+          console.error("初始化报错:", e);
+          updateLoading("初始化失败: " + e.message, 100);
+          document.getElementById('loadingText').style.color = 'red';
+        }
+      })
+      .catch(err => {
+        console.error("模块加载失败:", err);
+        updateLoading("引擎文件加载失败！", 100);
+        document.getElementById('loadingText').style.color = 'red';
+      });
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    loadCompilerEngine();
+  });
+
+  // ==========================================
+  // 3. 运行与数据解析
+  // ==========================================
+  window.runSimulation = async () => {
+    if (!compiler) return;
+    
+    // 手机端点击运行后，自动收起设置面板，露出图表
+    if (window.innerWidth <= 900) {
+      document.getElementById('leftPanel').classList.add('collapsed');
+    }
+
+    const btn = document.getElementById('btnRunAdv');
+    const status = document.getElementById('statusAdv');
+    btn.disabled = true;
+    status.textContent = "正在计算，请稍候...";
+    status.style.color = 'var(--primary)';
+    
+    const useHurley2100 = document.getElementById('useHurley2100')?.checked || false;
+    const stdin = `${document.getElementById('inMassAdv').value} ${document.getElementById('inZAdv').value} ${document.getElementById('inTphysfAdv').value}\n` +
+                  `${document.getElementById('inNeta').value} 0 1 190\n` +
+                  `0 0 0 1 1.8\n` +
+                  `${document.getElementById('inPts1').value} ${document.getElementById('inPts2').value} ${document.getElementById('inPts3').value}\n`;
+    
+    const activeEngine = (useHurley2100 && compiledFull) ? compiledFull : compiled;
+    
+    try {
+      const res = await compiler.runCompiled(activeEngine, stdin);
+      if (res.exitCode !== 0) throw new Error(res.errors.join(', ') || 'Unknown');
+      parseData('adv', res.stdout);
+      status.textContent = "模拟成功！";
+      status.style.color = 'var(--success)';
+    } catch(e) {
+      status.textContent = "报错: " + e.message;
+      status.style.color = 'var(--danger)';
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  function parseData(typeKey, text) {
+    const rows = [];
+    const isHurley2100 = document.getElementById('useHurley2100')?.checked || false;
+
+    for (const line of text.split(/\r?\n/)) {
+      const parts = line.trim().split(/\s+/);
+      if (parts.length < 11 || isNaN(parseFloat(parts[0]))) continue;
+      const tev = parseFloat(parts[0]);
+      if (tev < 0) continue; 
+      const logL = parseFloat(parts[4]), logR = parseFloat(parts[5]), logT = parseFloat(parts[6]);
+      if (isNaN(logL) || isNaN(logR) || isNaN(logT)) continue;
+      
+      let rawType = parseInt(parts[1], 10);
+      rows.push({ 
+        Tev: tev, type: rawType, typeName: getStageName(rawType, isHurley2100), rawType: rawType,
+        coreMass: parseFloat(parts[2]) || 0, totalMass: parseFloat(parts[3]) || 0, 
+        L: Math.pow(10, logL), R: Math.pow(10, logR), T: Math.pow(10, logT),
+        logL: logL, logR: logR, logT: logT
+      });
+    }
+    lastData.adv = rows;
+    renderTable('adv', rows);
+    drawHR('canvasAdv', rows);
+    document.getElementById('btnExportAdv').disabled = false;
+  }
+
+  function renderTable(typeKey, rows) {
+    const tbody = document.getElementById('bodyAdv');
+    let html = '';
+    for (let r of rows) {
+      const Lstr = r.L >= 1e3 ? r.L.toExponential(3) : r.L.toFixed(3);
+      const Rstr = r.R >= 1e3 ? r.R.toExponential(3) : r.R.toFixed(3);
+      html += `<tr><td>${r.Tev.toFixed(3)}</td><td>${r.type} (${r.typeName})</td><td>${r.totalMass.toFixed(4)}</td><td>${r.coreMass.toFixed(4)}</td><td>${Lstr}</td><td>${Rstr}</td><td>${r.T.toFixed(0)}</td></tr>`;
+    }
+    tbody.innerHTML = html || `<tr><td colspan="7" style="text-align:center;">无数据</td></tr>`;
+  }
+
+  // ==========================================
+  // 4. 绘图与引擎模块
+  // ==========================================
+  function drawHR(canvasId, rows) {
+    const chartCanvas = document.getElementById(canvasId);
+    if (!chartCanvas || chartCanvas.offsetParent === null) return; 
+
+    const dpr = window.devicePixelRatio || 1;
+    const rect = chartCanvas.parentElement.getBoundingClientRect();
+    chartCanvas.width = rect.width * dpr;
+    chartCanvas.height = (rect.height - 20) * dpr;
+    const ctx = chartCanvas.getContext('2d');
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const W = chartCanvas.width / dpr, H = chartCanvas.height / dpr;
+    ctx.clearRect(0, 0, W, H);
+    
+    const pad = {l: 40, r: 20, t: 20, b: 30};
+    const plotW = W - pad.l - pad.r, plotH = H - pad.t - pad.b;
+    const HR = { logTmin:3.3, logTmax:4.7, logLmin:-3, logLmax:7 };
+    
+    const project = (row) => ({
+      x: pad.l + ((HR.logTmax - row.logT) / (HR.logTmax - HR.logTmin)) * plotW,
+      y: pad.t + ((HR.logLmax - row.logL) / (HR.logLmax - HR.logLmin)) * plotH
+    });
+    
+    ctx.strokeStyle = '#f0f0f0'; ctx.lineWidth = 1;
+    for(let lt=3.5; lt<=4.6; lt+=0.2) {
+      const x = pad.l + ((HR.logTmax - lt) / (HR.logTmax - HR.logTmin)) * plotW;
+      ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + plotH); ctx.stroke();
+      ctx.fillStyle = '#95a5a6'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(lt.toFixed(1), x, H - 8);
+    }
+    for(let ll=-2; ll<=7; ll+=1) {
+      const y = pad.t + ((HR.logLmax - ll) / (HR.logLmax - HR.logLmin)) * plotH;
+      ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + plotW, y); ctx.stroke();
+      ctx.fillStyle = '#95a5a6'; ctx.textAlign = 'right'; ctx.fillText(ll, pad.l - 8, y + 4);
+    }
+    
+    ctx.strokeStyle = '#ddd'; ctx.beginPath(); ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, pad.t + plotH); ctx.lineTo(pad.l + plotW, pad.t + plotH); ctx.stroke();
+    ctx.fillStyle = '#7f8c8d'; ctx.textAlign = 'center'; ctx.font = '12px sans-serif'; ctx.fillText('log T (K)', pad.l + plotW/2, H - 2);
+    ctx.save(); ctx.translate(12, pad.t + plotH/2); ctx.rotate(-Math.PI/2); ctx.fillText('log L (L☉)', 0, 0); ctx.restore();
+    
+    ctx.save(); 
+    ctx.beginPath();
+    ctx.rect(pad.l, pad.t, plotW, plotH);
+    ctx.clip();
+
+    for(let i=0; i<rows.length; i++) {
+      const r = rows[i], p = project(r);
+      const color = ['#3498db','#3498db','#1abc9c','#f1c40f','#e67e22','#e74c3c','#c0392b'][Math.min(r.type, 6)] || '#95a5a6';
+      
+      if (i > 0) {
+        const prev = project(rows[i-1]);
+        const dist = Math.sqrt(Math.pow(prev.x - p.x, 2) + Math.pow(prev.y - p.y, 2));
+        if (dist < 200) {
+            ctx.strokeStyle = color; ctx.lineWidth = 2; 
+            ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+        }
+      }
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(p.x, p.y, 2.5, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function getStageName(type, is2100 = false) {
+    if (is2100) {
+      const preciseStages = { 1: "Main Sequence", 2: "Subgiant", 3: "Giant Branch", 4: "Core He Burning", 5: "Early AGB", 6: "TPAGB", 11: "MS", 12: "MS Hook", 21: "Subgiant", 22: "Hertzsprung Gap", 30: "Giant Branch", 41: "CHeB (Red)", 42: "CHeB (Sec)", 43: "CHeB (Blue)", 44: "RSG", 51: "E-AGB", 52: "TPAGB", 61: "He MS", 62: "He HG", 63: "He GB/WR", 91: "Post-AGB", 92: "Planetary Nebula", 93: "Supernova", 101: "He WD", 102: "C/O WD", 103: "O/Ne WD", 104: "Neutron Star", 105: "Black Hole" };
+      if (preciseStages[type] !== undefined) return preciseStages[type];
+    }
+    const originalStages = { 0: "Low MS", 1: "Main Sequence", 2: "Hertzsprung Gap", 3: "Giant Branch", 4: "Core He Burning", 5: "Early AGB", 6: "TPAGB", 7: "He MS", 8: "He HG", 9: "He GB", 10: "He WD", 11: "C/O WD", 12: "O/Ne WD", 13: "Neutron Star", 14: "Black Hole", 15: "Massless SN" };
+    return originalStages[type] || "Unknown (" + type + ")";
+  }
+
+  // 占位：如果不需要导出视频，保留个空函数防报错
+  window.exportVideo = function() { alert("视频导出功能开发中！"); };
+</script>
+</body>
+</html>

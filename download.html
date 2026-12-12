@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAS Launcher - 资源下载</title>
+<style>
+  :root { 
+    --bg: #f4f7f6; --panel: #ffffff; --text: #2c3e50; --text-light: #7f8c8d;
+    --border: #e0e6ed; --primary: #3498db; --primary-hover: #2980b9;
+    --radius: 8px; --shadow: 0 4px 12px rgba(0,0,0,0.05);
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; line-height: 1.6; }
+  
+  /* 顶部导航 */
+  .nav { max-width: 900px; margin: 0 auto 30px; display: flex; justify-content: space-between; align-items: center; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+  .nav h1 { margin: 0; font-size: 20px; font-weight: 600; color: var(--primary); letter-spacing: 0.5px; }
+  .back-btn { text-decoration: none; background: var(--panel); border: 1px solid var(--border); padding: 6px 16px; border-radius: 20px; font-size: 13px; color: var(--text-light); transition: all 0.2s; box-shadow: var(--shadow); }
+  .back-btn:hover { color: var(--primary); border-color: var(--primary); }
+
+  /* 内容容器 */
+  .container { max-width: 900px; margin: 0 auto; }
+  .header { margin-bottom: 30px; }
+  .header h2 { font-size: 24px; margin: 0 0 10px 0; color: var(--text); }
+  .header p { margin: 0; color: var(--text-light); font-size: 15px; }
+
+  /* 下载列表 */
+  .download-list { display: flex; flex-direction: column; gap: 16px; }
+  .download-item { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px; transition: transform 0.2s; }
+  .download-item:hover { transform: translateY(-2px); }
+  
+  .item-info h3 { margin: 0 0 6px 0; font-size: 18px; color: var(--primary); }
+  .item-info p { margin: 0; font-size: 14px; color: var(--text-light); }
+  .item-info .tag { display: inline-block; background: #e1f0fa; color: var(--primary); font-size: 12px; padding: 2px 8px; border-radius: 4px; margin-top: 8px; font-weight: 600; }
+  
+  .download-btn { background: var(--primary); color: white; text-decoration: none; padding: 10px 24px; border-radius: 6px; font-weight: 600; font-size: 15px; transition: 0.2s; display: flex; align-items: center; gap: 8px; cursor: pointer; border: none; }
+  .download-btn:hover { background: var(--primary-hover); box-shadow: 0 4px 12px rgba(52,152,219,0.3); }
+
+  /* 模态弹窗 */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); backdrop-filter: blur(4px); z-index: 9999; display: none; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.3s; padding: 20px; }
+  .modal-overlay.active { display: flex; opacity: 1; }
+  .modal-content { background: var(--panel); border-radius: var(--radius); width: 100%; max-width: 480px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); padding: 24px; box-sizing: border-box; transform: translateY(20px); transition: transform 0.3s; }
+  .modal-overlay.active .modal-content { transform: translateY(0); }
+  
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+  .modal-header h3 { margin: 0; font-size: 18px; color: var(--text); }
+  .close-btn { background: none; border: none; font-size: 24px; cursor: pointer; color: var(--text-light); line-height: 1; }
+  .close-btn:hover { color: var(--text); }
+
+  /* 弹窗内的表单 */
+  .modal-field { margin-bottom: 20px; }
+  .modal-field label { display: block; font-size: 14px; font-weight: 600; color: var(--text-light); margin-bottom: 8px; }
+  .modal-field select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; font-family: inherit; background: #f8fafc; cursor: pointer; }
+  .modal-field select:focus { outline: none; border-color: var(--primary); }
+
+  .action-btn { background: var(--primary); color: white; border: none; padding: 12px; width: 100%; border-radius: 6px; font-size: 15px; font-weight: 600; cursor: pointer; transition: 0.2s; margin-top: 10px; }
+  .action-btn:hover { background: var(--primary-hover); }
+  .action-btn:disabled { background: #bdc3c7; cursor: not-allowed; }
+
+  @media (max-width: 600px) {
+    .download-item { flex-direction: column; align-items: flex-start; }
+    .download-btn { width: 100%; justify-content: center; }
+  }
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <h1>RAS Launcher <span style="font-size: 14px; font-weight: 400; color: #95a5a6; margin-left: 8px;">资源下载</span></h1>
+  <a href="index.html" class="back-btn">返回模拟器</a>
+</div>
+
+<div class="container">
+  <div class="header">
+    <h2>资源下载中心</h2>
+    <p>在这里获取 RAS Launcher 的本地独立客户端，以及 Hurley 演化引擎的源码、编译产物和离线数据包。</p>
+  </div>
+  
+  <div class="download-list">
+    <!-- 客户端卡片 -->
+    <div class="download-item">
+      <div class="item-info">
+        <h3>RAS Launcher 客户端</h3>
+        <p>由 SphereStudio 开发，无需网络在本地即可运行。仅支持 Windows 10+ x64。</p>
+        <span class="tag">Windows x64</span>
+      </div>
+      <button onclick="openModal('clientModal')" class="download-btn">选择版本下载</button>
+    </div>
+
+    <!-- 引擎卡片 -->
+    <div class="download-item">
+      <div class="item-info">
+        <h3>Hurley 演化引擎</h3>
+        <p>包含 Hurley 2000 与 2100 版本的底层计算模型源码、编译产物及文献资料。</p>
+        <span class="tag">Source + Wasm + PDF</span>
+      </div>
+      <button onclick="openModal('engineModal')" class="download-btn">选择文件下载</button>
+    </div>
+  </div>
+</div>
+
+<!-- 客户端弹窗 -->
+<div id="clientModal" class="modal-overlay" onclick="closeModal(event)">
+  <div class="modal-content" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3>选择客户端版本</h3>
+      <button class="close-btn" onclick="closeModal()">×</button>
+    </div>
+    
+    <div class="modal-field">
+      <label>选择大版本 (架构)</label>
+            <select id="clientMajor" onchange="updateClientMinor()">
+            <option value="Tkinter" data-start="1.0.0" data-end="1.1.5">Tkinter (Legacy)</option>
+            <option value="PySide6" data-start="1.2.0" data-end="1.3.0">PySide6 (体积过大，请前往官群下载) </option>
+            <option value="TTK" data-start="0.0.1" data-end="0.0.1">TTK (Beta)</option>
+            </select>       
+    </div>
+
+    <div class="modal-field">
+      <label>选择小版本</label>
+      <select id="clientMinor"></select>
+    </div>
+
+    <button class="action-btn" id="btnDownloadClient" onclick="downloadClient()">下载此版本 (.exe)</button>
+  </div>
+</div>
+
+<!-- 引擎弹窗 -->
+<div id="engineModal" class="modal-overlay" onclick="closeModal(event)">
+  <div class="modal-content" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3>选择引擎文件</h3>
+      <button class="close-btn" onclick="closeModal()">×</button>
+    </div>
+    
+    <div class="modal-field">
+      <label>选择需要下载的文件</label>
+      <select id="engineSelect">
+        <optgroup label="Hurley 2000 模型">
+          <option value="downloads/Hurley2000.zip">Hurley 2000 (压缩包 .zip)</option>
+          <option value="downloads/Hurley2000.f">Hurley 2000 (单文件 .f)</option>
+          <option value="downloads/Hurley2000.exe">Hurley 2000 (.exe)</option>
+        </optgroup>
+        <optgroup label="Hurley 2100 模型">
+          <option value="downloads/Hurley2100.zip">Hurley 2100 (压缩包 .zip)</option>
+          <option value="downloads/Hurley2100.f">Hurley 2100 (单文件 .f)</option>
+          <option value="downloads/Hurley2100.exe">Hurley 2100 (.exe)</option>
+        </optgroup>
+        <optgroup label="扩展资料">
+          <option value="downloads/Hurley2000_Paper.pdf">Hurley 2000 原论文 (.pdf)</option>
+          <option value="downloads/RASL_History.docx">RAS Launcher 发展史 (.word)</option>
+        </optgroup>
+      </select>
+    </div>
+
+    <button class="action-btn" onclick="downloadEngine()">下载选中的文件</button>
+  </div>
+</div>
+
+<script>
+  // 定义版本数据
+  const clientVersions = {
+    Tkinter: ["1.0.1", "1.0.2", "1.1.0", "1.1.1", "1.1.2", "1.1.3", "1.1.4", "1.1.5", "1.1.6"],
+    PySide6: ["前往官群下载"],
+    TTK: ["0.0.1 Beta"]
+  };
+
+  // 打开弹窗
+  function openModal(id) {
+    document.getElementById(id).classList.add('active');
+    document.body.style.overflow = 'hidden';
+    if(id === 'clientModal') updateClientMinor(); // 初始化下拉框
+  }
+
+  // 关闭弹窗
+  function closeModal(event) {
+    if (!event || event.target.classList.contains('modal-overlay')) {
+      document.querySelectorAll('.modal-overlay').forEach(el => el.classList.remove('active'));
+      document.body.style.overflow = 'auto';
+    }
+  }
+
+  // 动态更新小版本下拉框
+  function updateClientMinor() {
+    const major = document.getElementById('clientMajor').value;
+    const minorSelect = document.getElementById('clientMinor');
+    minorSelect.innerHTML = ''; // 清空
+    
+    // 倒序排列，让最新版本出现在最上面
+    const versions = [...clientVersions[major]].reverse();
+    
+    versions.forEach(v => {
+      const opt = document.createElement('option');
+      opt.value = v;
+      opt.textContent = v + (v === versions[0] ? " (最新)" : "");
+      minorSelect.appendChild(opt);
+    });
+  }
+
+  // 执行客户端下载
+  function downloadClient() {
+    const major = document.getElementById('clientMajor').value;
+    const minor = document.getElementById('clientMinor').value;
+    
+    // 这里拼接下载链接：例如 downloads/RASL_Tkinter_1.1.6.exe
+    // 你可以根据实际文件名修改这里的拼接规则
+    const fileName = `RASL_${major}_${minor.replace(" ", "_")}.exe`;
+    const url = `downloads/${fileName}`;
+    
+    triggerDownload(url);
+    closeModal();
+  }
+
+  // 执行引擎下载
+  function downloadEngine() {
+    const url = document.getElementById('engineSelect').value;
+    triggerDownload(url);
+    closeModal();
+  }
+
+  // 触发下载的通用函数
+  function triggerDownload(url) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = ''; // 强制下载
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+</script>
+
+</body>
+</html>
