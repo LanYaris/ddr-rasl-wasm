@@ -292,7 +292,7 @@
   function loadCompilerEngine() {
     updateLoading("正在下载底层引擎...", 20);
     
-    import('./fortran-wasm-bundle.js')
+    import('https://cdn.jsdelivr.net/gh/LanYaris/ddr-rasl-wasm@master/fortran-wasm-bundle.js')
       .then(async (module) => {
         updateLoading("正在初始化编译器...", 40);
         
@@ -301,14 +301,15 @@
           if (typeof createCompilerFn !== 'function') throw new Error("找不到 createCompiler 函数！");
 
           compiler = await createCompilerFn({ 
-            baseUrl: new URL('./fortran/', location.href).href, 
-            clangBaseUrl: new URL('./clang/', location.href).href 
+            // 换成绝对路径：
+            baseUrl: 'https://cdn.jsdelivr.net/gh/LanYaris/ddr-rasl-wasm@master/fortran/', 
+            clangBaseUrl: 'https://cdn.jsdelivr.net/gh/LanYaris/ddr-rasl-wasm@master/clang/' 
           });
           
           updateLoading("正在编译 Hurley 2000 引擎...", 60);
-          const srcRes = await fetch('./H2000.f');
+          const srcRes = await fetch('https://cdn.jsdelivr.net/gh/LanYaris/ddr-rasl-wasm@master/H2000.f');
           const src = await srcRes.text();
-          compiled = await compiler.compile(src, { fileName: "H2000.f" });
+          const srcFullRes = await fetch('https://cdn.jsdelivr.net/gh/LanYaris/ddr-rasl-wasm@master/H2100.f');
 
           updateLoading("正在编译 Hurley 2100 引擎...", 85);
           try {
