@@ -292,7 +292,7 @@
   function loadCompilerEngine() {
     updateLoading("正在下载底层引擎...", 20);
     
-    import('https://cdn.jsdelivr.net/gh/LanYaris/ddr-rasl-wasm@master/fortran-wasm-bundle.js')
+    import('https://cdn.jsdelivr.net/gh/LanYaris/ddr-rasl-wasm@master/_sse/fortran-wasm-bundle.js')
       .then(async (module) => {
         updateLoading("正在初始化编译器...", 40);
         
@@ -302,14 +302,14 @@
 
           compiler = await createCompilerFn({ 
             // 换成绝对路径：
-            baseUrl: 'https://cdn.jsdelivr.net/gh/LanYaris/ddr-rasl-wasm@master/fortran/', 
-            clangBaseUrl: 'https://cdn.jsdelivr.net/gh/LanYaris/ddr-rasl-wasm@master/clang/' 
+            baseUrl: 'https://cdn.jsdelivr.net/gh/LanYaris/ddr-rasl-wasm@master/_sse/fortran/', 
+            clangBaseUrl: 'https://cdn.jsdelivr.net/gh/LanYaris/ddr-rasl-wasm@master/_sse/clang/' 
           });
           
           updateLoading("正在编译 Hurley 2000 引擎...", 60);
-          const srcRes = await fetch('https://cdn.jsdelivr.net/gh/LanYaris/ddr-rasl-wasm@master/H2000.f');
+          const srcRes = await fetch('https://cdn.jsdelivr.net/gh/LanYaris/ddr-rasl-wasm@master/_sse/H2000.f');
           const src = await srcRes.text();
-          const srcFullRes = await fetch('https://cdn.jsdelivr.net/gh/LanYaris/ddr-rasl-wasm@master/H2100.f');
+          const srcFullRes = await fetch('https://cdn.jsdelivr.net/gh/LanYaris/ddr-rasl-wasm@master/_sse/H2100.f');
 
           updateLoading("正在编译 Hurley 2100 引擎...", 85);
           try {
